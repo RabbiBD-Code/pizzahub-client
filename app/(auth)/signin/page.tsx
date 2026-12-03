@@ -1,16 +1,27 @@
 "use client"
 
-import { useState } from "react"
+import { use, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
 import { authClient } from "@/lib/auth-client"
+import { safeNextPath } from "@/lib/next-path"
 import { dashboardHref, normalizeUserRole } from "@/lib/roles"
 
-export default function SignInPage() {
+type SignInPageProps = {
+  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>
+}
+
+export default function SignInPage({ searchParams }: SignInPageProps) {
+  const params = use(searchParams)
   const router = useRouter()
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(
+    params.error ? "Google sign-in failed. Please try again." : null
+  )
+
+  // Only same-site paths are accepted; otherwise fall back to the dashboard.
+  const nextPath = safeNextPath(params.next)
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -34,7 +45,7 @@ export default function SignInPage() {
       const role = normalizeUserRole(
         (data.user as typeof data.user & { role?: unknown }).role
       )
-      router.replace(dashboardHref(role))
+      router.replace(nextPath ?? dashboardHref(role))
       router.refresh()
     } catch {
       setError("Something went wrong. Please try again.")
@@ -44,8 +55,18 @@ export default function SignInPage() {
   }
 
   function handleGoogleSignIn() {
-    // Google sign-in is not wired up yet.
-    setError("Google sign-in is coming soon.")
+    setError(null)
+    setIsSubmitting(true)
+
+    // Better Auth runs the whole OAuth round trip and brings the browser back
+    // to `callbackURL`. A new Google account has no known role yet, so the
+    // generic `/dashboard` route picks the destination from the database.
+    authClient.signIn.social({
+      provider: "google",
+      callbackURL: nextPath ?? "/dashboard",
+      errorCallbackURL: "/signin?error=google",
+      requestSignUp: false,
+    })
   }
 
   return (
@@ -113,7 +134,8 @@ export default function SignInPage() {
         <button
           type="button"
           onClick={handleGoogleSignIn}
-          className="flex w-full items-center justify-center gap-3 rounded-lg border border-input bg-background px-4 py-2.5 text-sm font-semibold transition hover:bg-muted"
+          disabled={isSubmitting}
+          className="flex w-full items-center justify-center gap-3 rounded-lg border border-input bg-background px-4 py-2.5 text-sm font-semibold transition hover:bg-muted disabled:opacity-50"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5">
             <path

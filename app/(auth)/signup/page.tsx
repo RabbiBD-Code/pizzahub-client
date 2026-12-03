@@ -1,10 +1,8 @@
 "use client"
 
-import { authClient } from "@/lib/auth-client"
-import { dashboardHref } from "@/lib/roles"
+import { use, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
 import {
   Pizza,
   UserRound,
@@ -18,7 +16,16 @@ import {
   CheckCircle2,
 } from "lucide-react"
 
-export default function SignUpPage() {
+import { authClient } from "@/lib/auth-client"
+import { safeNextPath } from "@/lib/next-path"
+import { dashboardHref } from "@/lib/roles"
+
+type SignUpPageProps = {
+  searchParams: Promise<{ next?: string | string[] }>
+}
+
+export default function SignUpPage({ searchParams }: SignUpPageProps) {
+  const params = use(searchParams)
   const router = useRouter()
 
   const [loading, setLoading] = useState(false)
@@ -26,6 +33,9 @@ export default function SignUpPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [role, setRole] = useState<"customer" | "vendor">("customer")
+
+  // Only same-site paths are accepted; otherwise fall back to the dashboard.
+  const nextPath = safeNextPath(params.next)
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -41,7 +51,7 @@ export default function SignUpPage() {
     setLoading(true)
 
     try {
-      const { data, error } = await authClient.signUp.email({
+      const { error } = await authClient.signUp.email({
         name: String(values.name),
         email: String(values.email),
         password: String(values.password),
@@ -52,11 +62,8 @@ export default function SignUpPage() {
         setErrorMessage(error.message || "Registration failed.")
         return
       }
-      if (data) {
-        console.log("Registration successful:", data)
-      }
 
-      router.replace(dashboardHref(role))
+      router.replace(nextPath ?? dashboardHref(role))
       router.refresh()
     } catch {
       setErrorMessage("Something went wrong. Please try again.")
@@ -65,21 +72,33 @@ export default function SignUpPage() {
     }
   }
 
+  function handleGoogleSignUp() {
+    setErrorMessage("")
+    setLoading(true)
+
+    authClient.signIn.social({
+      provider: "google",
+      callbackURL: nextPath ?? "/dashboard",
+      errorCallbackURL: "/signup?error=google",
+      requestSignUp: true,
+    })
+  }
+
   const inputClass =
-    "w-full rounded-xl border border-gray-200 bg-gray-50/70 py-3 pl-11 pr-4 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-500/10"
+    "w-full rounded-xl border border-input bg-background/60 py-3 pl-11 pr-4 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-orange-500 focus:bg-background focus:ring-4 focus:ring-orange-500/10"
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#fffaf5] px-4 py-12">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-12">
       {/* Background Decorations */}
-      <div className="pointer-events-none absolute -top-32 -left-32 h-80 w-80 rounded-full bg-orange-200/40 blur-3xl" />
-      <div className="pointer-events-none absolute -right-32 -bottom-32 h-96 w-96 rounded-full bg-amber-200/40 blur-3xl" />
+      <div className="pointer-events-none absolute -top-32 -left-32 h-80 w-80 rounded-full bg-orange-500/20 blur-3xl" />
+      <div className="pointer-events-none absolute -right-32 -bottom-32 h-96 w-96 rounded-full bg-amber-500/20 blur-3xl" />
 
-      <div className="relative z-10 w-full max-w-5xl overflow-hidden rounded-3xl border border-white bg-white shadow-2xl shadow-orange-900/10">
+      <div className="relative z-10 w-full max-w-5xl overflow-hidden rounded-3xl border border-border bg-card shadow-2xl shadow-orange-900/10">
         <div className="grid md:grid-cols-2">
           {/* Left Side */}
           <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-orange-600 via-orange-500 to-amber-500 p-10 text-white md:flex">
             <div className="absolute top-20 -right-20 h-72 w-72 rounded-full border-[40px] border-white/10" />
-            <div className="absolute -bottom-20 -left-20 h-72 w-72 rounded-full border-[40px] border-white/10" />
+            <div className="absolute -bottom-20 -left-20 h-96 w-96 rounded-full border-[40px] border-white/10" />
 
             <Link href="/" className="relative z-10 flex items-center gap-2">
               <div className="rounded-xl bg-white/20 p-2 backdrop-blur-sm">
@@ -89,7 +108,7 @@ export default function SignUpPage() {
             </Link>
 
             <div className="relative z-10 my-12">
-              <span className="rounded-full border border-white/30 bg-white/10 px-4 py-2 text-xs font-semibold tracking-wider backdrop-blur-sm">
+              <span className="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold tracking-wider backdrop-blur-sm">
                 WELCOME TO PIZZAHUB
               </span>
 
@@ -129,7 +148,7 @@ export default function SignUpPage() {
           <div className="p-6 sm:p-10 lg:p-12">
             <Link href="/" className="mb-8 flex items-center gap-2 md:hidden">
               <Pizza className="text-orange-600" size={27} />
-              <span className="text-xl font-extrabold text-gray-900">
+              <span className="text-xl font-extrabold text-foreground">
                 Pizza<span className="text-orange-600">Hub</span>
               </span>
             </Link>
@@ -139,11 +158,11 @@ export default function SignUpPage() {
                 GET STARTED TODAY
               </p>
 
-              <h2 className="text-3xl font-extrabold tracking-tight text-gray-900">
+              <h2 className="text-3xl font-extrabold tracking-tight text-foreground">
                 Create account
               </h2>
 
-              <p className="mt-2 text-sm text-gray-500">
+              <p className="mt-2 text-sm text-muted-foreground">
                 Join PizzaHub and get started with your food journey.
               </p>
             </div>
@@ -151,12 +170,12 @@ export default function SignUpPage() {
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* Name */}
               <div>
-                <label className="mb-2 block text-sm font-semibold text-gray-700">
+                <label className="mb-2 block text-sm font-semibold text-foreground">
                   Full name
                 </label>
                 <div className="relative">
                   <User
-                    className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400"
+                    className="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground"
                     size={18}
                   />
                   <input
@@ -172,12 +191,12 @@ export default function SignUpPage() {
 
               {/* Email */}
               <div>
-                <label className="mb-2 block text-sm font-semibold text-gray-700">
+                <label className="mb-2 block text-sm font-semibold text-foreground">
                   Email address
                 </label>
                 <div className="relative">
                   <Mail
-                    className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400"
+                    className="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground"
                     size={18}
                   />
                   <input
@@ -193,7 +212,7 @@ export default function SignUpPage() {
 
               {/* Role */}
               <div>
-                <label className="mb-3 block text-sm font-semibold text-gray-700">
+                <label className="mb-3 block text-sm font-semibold text-foreground">
                   Choose your account type
                 </label>
 
@@ -201,10 +220,11 @@ export default function SignUpPage() {
                   <button
                     type="button"
                     onClick={() => setRole("customer")}
+                    aria-pressed={role === "customer"}
                     className={`rounded-xl border p-4 text-left transition ${
                       role === "customer"
-                        ? "border-orange-500 bg-orange-50 ring-2 ring-orange-500/20"
-                        : "border-gray-200 hover:border-orange-300"
+                        ? "border-orange-500 bg-orange-500/10 ring-2 ring-orange-500/20"
+                        : "border-border hover:border-orange-400"
                     }`}
                   >
                     <UserRound
@@ -212,13 +232,13 @@ export default function SignUpPage() {
                       className={
                         role === "customer"
                           ? "text-orange-600"
-                          : "text-gray-400"
+                          : "text-muted-foreground"
                       }
                     />
-                    <p className="mt-2 text-sm font-bold text-gray-900">
+                    <p className="mt-2 text-sm font-bold text-foreground">
                       Customer
                     </p>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Order delicious food
                     </p>
                   </button>
@@ -226,22 +246,25 @@ export default function SignUpPage() {
                   <button
                     type="button"
                     onClick={() => setRole("vendor")}
+                    aria-pressed={role === "vendor"}
                     className={`rounded-xl border p-4 text-left transition ${
                       role === "vendor"
-                        ? "border-orange-500 bg-orange-50 ring-2 ring-orange-500/20"
-                        : "border-gray-200 hover:border-orange-300"
+                        ? "border-orange-500 bg-orange-500/10 ring-2 ring-orange-500/20"
+                        : "border-border hover:border-orange-400"
                     }`}
                   >
                     <Store
                       size={23}
                       className={
-                        role === "vendor" ? "text-orange-600" : "text-gray-400"
+                        role === "vendor"
+                          ? "text-orange-600"
+                          : "text-muted-foreground"
                       }
                     />
-                    <p className="mt-2 text-sm font-bold text-gray-900">
+                    <p className="mt-2 text-sm font-bold text-foreground">
                       Vendor
                     </p>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Manage your restaurant
                     </p>
                   </button>
@@ -250,12 +273,12 @@ export default function SignUpPage() {
 
               {/* Password */}
               <div>
-                <label className="mb-2 block text-sm font-semibold text-gray-700">
+                <label className="mb-2 block text-sm font-semibold text-foreground">
                   Password
                 </label>
                 <div className="relative">
                   <Lock
-                    className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400"
+                    className="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground"
                     size={18}
                   />
                   <input
@@ -270,7 +293,7 @@ export default function SignUpPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute top-1/2 right-4 -translate-y-1/2 text-gray-400 hover:text-orange-600"
+                    className="absolute top-1/2 right-4 -translate-y-1/2 text-muted-foreground hover:text-orange-600"
                     aria-label="Toggle password visibility"
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -280,12 +303,12 @@ export default function SignUpPage() {
 
               {/* Confirm Password */}
               <div>
-                <label className="mb-2 block text-sm font-semibold text-gray-700">
+                <label className="mb-2 block text-sm font-semibold text-foreground">
                   Confirm password
                 </label>
                 <div className="relative">
                   <Lock
-                    className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400"
+                    className="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground"
                     size={18}
                   />
                   <input
@@ -300,7 +323,7 @@ export default function SignUpPage() {
                   <button
                     type="button"
                     onClick={() => setShowConfirm(!showConfirm)}
-                    className="absolute top-1/2 right-4 -translate-y-1/2 text-gray-400 hover:text-orange-600"
+                    className="absolute top-1/2 right-4 -translate-y-1/2 text-muted-foreground hover:text-orange-600"
                     aria-label="Toggle confirm password visibility"
                   >
                     {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -312,7 +335,7 @@ export default function SignUpPage() {
               {errorMessage && (
                 <p
                   role="alert"
-                  className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600"
+                  className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
                 >
                   {errorMessage}
                 </p>
@@ -334,8 +357,41 @@ export default function SignUpPage() {
               </button>
             </form>
 
+            <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              or
+              <span className="h-px flex-1 bg-border" />
+            </div>
+
+            <button
+              type="button"
+              onClick={handleGoogleSignUp}
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-3 rounded-xl border border-input bg-background px-4 py-3 text-sm font-semibold transition hover:bg-muted disabled:opacity-50"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5">
+                <path
+                  fill="#4285F4"
+                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1Z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 23c2.97 0 5.46-.98 7.28-2.65l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.18a11 11 0 0 0 0 9.9l3.66-2.84Z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.05l3.66 2.84c.87-2.6 3.3-4.51 6.16-4.51Z"
+                />
+              </svg>
+              Continue with Google
+            </button>
+
             <div className="mt-7 text-center">
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Already have an account?{" "}
                 <Link
                   href="/signin"
@@ -346,7 +402,7 @@ export default function SignUpPage() {
               </p>
             </div>
 
-            <p className="mt-8 text-center text-xs leading-5 text-gray-400">
+            <p className="mt-8 text-center text-xs leading-5 text-muted-foreground">
               By creating an account, you agree to our{" "}
               <Link href="/terms" className="text-orange-600 hover:underline">
                 Terms
