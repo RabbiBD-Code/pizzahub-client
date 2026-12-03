@@ -1,5 +1,6 @@
 import Link from "next/link"
 import {
+  ArrowRight,
   CheckCircle2,
   CirclePlus,
   ClipboardList,
@@ -12,7 +13,10 @@ import { DashboardEmptyState } from "@/components/dashboard/shared/empty-state"
 import { DashboardPageHeader } from "@/components/dashboard/shared/page-header"
 import { OrderCard } from "@/components/dashboard/shared/order-card"
 import { StatCard } from "@/components/dashboard/shared/stat-card"
-import { MenuItemStatusBadge, PlanBadge } from "@/components/dashboard/shared/status-badge"
+import {
+  MenuItemStatusBadge,
+  PlanBadge,
+} from "@/components/dashboard/shared/status-badge"
 import { buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -65,6 +69,37 @@ export default async function VendorDashboardPage() {
           </>
         }
       />
+
+      <Link
+        href="/vendor/orders"
+        className="group flex flex-col gap-4 rounded-xl border border-orange-500/30 bg-orange-500/10 p-5 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-orange-600 text-white">
+            <ShoppingBag className="size-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold tracking-[0.18em] text-orange-600 uppercase dark:text-orange-400">
+              New orders
+            </p>
+            <p className="mt-1 text-lg font-semibold">
+              {orderStats.pending === 0
+                ? "No pending orders right now"
+                : `${orderStats.pending} pending ${orderStats.pending === 1 ? "order" : "orders"} waiting for you`}
+            </p>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Open the order inbox to accept or reject incoming orders.
+            </p>
+          </div>
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-orange-700 dark:text-orange-300">
+          View orders
+          <ArrowRight
+            className="size-4 transition-transform group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
+        </span>
+      </Link>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard
@@ -134,10 +169,10 @@ export default async function VendorDashboardPage() {
           </CardContent>
           <CardFooter className="justify-end">
             <Link
-              href="/vendor/menu"
+              href="/vendor/orders"
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
-              Manage menu
+              View all orders
             </Link>
           </CardFooter>
         </Card>

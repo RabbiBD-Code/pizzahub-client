@@ -69,6 +69,7 @@ const roleNavigation: Record<UserRole, DashboardNavItem[]> = {
   ],
   vendor: [
     { title: "Dashboard", href: "/vendor/dashboard", icon: LayoutDashboard },
+    { title: "Orders", href: "/vendor/orders", icon: ShoppingBag },
     { title: "Manage Menu", href: "/vendor/menu", icon: UtensilsCrossed },
     { title: "Add Menu Item", href: "/vendor/menu/new", icon: CirclePlus },
     { title: "Subscription", href: "/vendor/subscription", icon: Crown },
