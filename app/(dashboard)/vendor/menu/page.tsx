@@ -4,22 +4,29 @@ import { CheckCircle2, CirclePlus, MapPin, UtensilsCrossed } from "lucide-react"
 
 import { DashboardEmptyState } from "@/components/dashboard/shared/empty-state"
 import { DashboardPageHeader } from "@/components/dashboard/shared/page-header"
-import { MenuItemStatusBadge, PlanBadge } from "@/components/dashboard/shared/status-badge"
+import {
+  MenuItemStatusBadge,
+  PlanBadge,
+} from "@/components/dashboard/shared/status-badge"
+import { VendorMenuItemActions } from "@/components/dashboard/vendor/menu-item-actions"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { requireRole } from "@/lib/auth-guard"
-import {
-  formatMenuPrice,
-  getMenuCategory,
-  menuItemStatus,
-} from "@/lib/menu"
+import { formatMenuPrice, getMenuCategory, menuItemStatus } from "@/lib/menu"
 import { getVendorMenuItems } from "@/lib/menu-queries"
 import { getVendorPlanUsage } from "@/lib/plan-limits"
 import { formatOrderDate } from "@/lib/orders"
 import { formatActiveItemLimit } from "@/lib/subscription"
 
 type VendorMenuPageProps = {
-  searchParams: Promise<{ created?: string | string[] }>
+  searchParams: Promise<{
+    created?: string | string[]
+    updated?: string | string[]
+  }>
+}
+
+function firstValue(value?: string | string[]) {
+  return Array.isArray(value) ? value[0] : value
 }
 
 export default async function VendorMenuPage({
@@ -27,9 +34,8 @@ export default async function VendorMenuPage({
 }: VendorMenuPageProps) {
   const user = await requireRole("vendor")
   const params = await searchParams
-  const created = Array.isArray(params.created)
-    ? params.created[0]
-    : params.created
+  const created = firstValue(params.created)
+  const updated = firstValue(params.updated)
 
   const [items, planUsage] = await Promise.all([
     getVendorMenuItems(user.id),
@@ -62,6 +68,19 @@ export default async function VendorMenuPage({
           <p>
             <strong>{created}</strong> was submitted and is now pending admin
             review. It will appear on the public menu once approved.
+          </p>
+        </div>
+      ) : null}
+
+      {updated ? (
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-xl border border-sky-500/30 bg-sky-500/10 p-4 text-sm text-sky-800 dark:text-sky-300"
+        >
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>
+            <strong>{updated}</strong> was updated. Changes are live right away
+            if the item was already approved.
           </p>
         </div>
       ) : null}
@@ -142,14 +161,19 @@ export default async function VendorMenuPage({
                   </div>
                 </div>
               </div>
-              <div className="text-xs text-muted-foreground sm:text-right">
-                {menuItemStatus(item) === "pending"
-                  ? "Waiting for admin review"
-                  : menuItemStatus(item) === "rejected"
-                    ? "Rejected by admin"
-                    : item.isActive === false
-                      ? "Approved but unpublished"
-                      : "Live on the public menu"}
+              <div className="flex flex-col items-start gap-3 sm:items-end">
+                <div className="text-xs text-muted-foreground sm:text-right">
+                  {menuItemStatus(item) === "pending"
+                    ? "Waiting for admin review"
+                    : menuItemStatus(item) === "rejected"
+                      ? "Rejected by admin"
+                      : item.isActive === false
+                        ? "Approved but unpublished"
+                        : "Live on the public menu"}
+                </div>
+                <VendorMenuItemActions
+                  item={{ id: item.id, name: item.name }}
+                />
               </div>
             </article>
           ))}
