@@ -6,6 +6,7 @@ import { useEffect } from "react"
 import {
   ChevronsUpDown,
   CirclePlus,
+  CreditCard,
   Crown,
   Home,
   LayoutDashboard,
@@ -79,6 +80,7 @@ const roleNavigation: Record<UserRole, DashboardNavItem[]> = {
     { title: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
     { title: "Manage Users", href: "/admin/users", icon: Users },
     { title: "Manage Menu", href: "/admin/menu", icon: UtensilsCrossed },
+    { title: "Transactions", href: "/admin/transactions", icon: CreditCard },
     { title: "Browse Menu", href: "/menu", icon: ShoppingBag },
   ],
 }
