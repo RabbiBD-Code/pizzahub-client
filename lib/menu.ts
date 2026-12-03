@@ -40,6 +40,15 @@ export const MENU_ITEM_STATUSES = ["pending", "approved", "rejected"] as const
 
 export type MenuItemStatus = (typeof MENU_ITEM_STATUSES)[number]
 
+export type MenuItemReview = {
+  customerId: string
+  customerName: string
+  customerImage?: string
+  rating: number
+  comment: string
+  createdAt: string | null
+}
+
 export type MenuItem = {
   id: string
   name: string
@@ -59,7 +68,34 @@ export type MenuItem = {
   status?: MenuItemStatus
   isActive?: boolean
   createdAt?: string
+  /** Newest first; only present on the detail endpoint. */
+  reviews?: MenuItemReview[]
 }
+
+/** Sort options supported by `GET /api/menu` (plus the default ordering). */
+export const MENU_SORTS = [
+  { key: "", label: "Recommended" },
+  { key: "price-asc", label: "Price: low to high" },
+  { key: "price-desc", label: "Price: high to low" },
+  { key: "rating", label: "Top rated" },
+  { key: "newest", label: "Newest first" },
+] as const
+
+export type MenuSortKey = (typeof MENU_SORTS)[number]["key"]
+
+/** True when the value is one of the sort keys the API understands. */
+export function isMenuSort(value: unknown): value is MenuSortKey {
+  return MENU_SORTS.some((sort) => sort.key === value)
+}
+
+export const MENU_LOCATIONS = [
+  "Dhanmondi",
+  "Gulshan",
+  "Banani",
+  "Uttara",
+  "Mirpur",
+  "Motijheel",
+] as const
 
 export function isMenuCategory(value: unknown): value is MenuCategorySlug {
   return MENU_CATEGORIES.some((category) => category.slug === value)

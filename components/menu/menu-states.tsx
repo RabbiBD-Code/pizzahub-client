@@ -34,10 +34,12 @@ export function MenuErrorState({ className }: { className?: string }) {
 export function MenuEmptyState({
   title = "The ovens are still warming up",
   description = "There are no approved items in this category yet. Check back soon or explore the rest of the menu.",
+  action,
   className,
 }: {
   title?: string
   description?: string
+  action?: React.ReactNode
   className?: string
 }) {
   return (
@@ -54,13 +56,15 @@ export function MenuEmptyState({
       <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
         {description}
       </p>
-      <Link
-        href="/menu"
-        className={cn(buttonVariants(), "mt-6 h-10 rounded-full px-5")}
-      >
-        <UtensilsCrossed aria-hidden="true" />
-        Browse the full menu
-      </Link>
+      {action ?? (
+        <Link
+          href="/menu"
+          className={cn(buttonVariants(), "mt-6 h-10 rounded-full px-5")}
+        >
+          <UtensilsCrossed aria-hidden="true" />
+          Browse the full menu
+        </Link>
+      )}
     </div>
   )
 }

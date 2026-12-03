@@ -21,7 +21,7 @@ export function MenuCard({ item }: { item: MenuItem }) {
       className="h-full"
     >
       <Link
-        href={`/menu?category=${item.category}`}
+        href={`/menu/${item.id}`}
         className="group flex h-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm ring-1 ring-black/[0.02] transition-shadow duration-300 hover:shadow-xl hover:shadow-orange-950/10 dark:ring-white/5"
         aria-label={`${item.name} — ${category.label}`}
       >

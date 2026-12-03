@@ -17,12 +17,27 @@ const MENU_API_PATH = "/api/menu"
 
 type MenuApiPayload = {
   items?: unknown
-  count?: unknown
+  total?: number
+  page?: number
+  pageSize?: number
+  pageCount?: number
 }
 
-type MenuItemsOptions = {
+export type MenuItemsOptions = {
   category?: MenuCategorySlug
   limit?: number
+  search?: string
+  location?: string
+  sort?: string
+  page?: number
+  pageSize?: number
+}
+
+export type MenuItemsResult = {
+  items: MenuItem[]
+  total: number
+  page: number
+  pageCount: number
 }
 
 function resolveMenuApiBaseUrl(): string {
@@ -59,8 +74,7 @@ function normalizeMenuItem(value: unknown): MenuItem | null {
     id,
     name,
     slug,
-    description:
-      typeof item.description === "string" ? item.description : "",
+    description: typeof item.description === "string" ? item.description : "",
     price,
     category,
     image:
@@ -87,11 +101,51 @@ function normalizeMenuItem(value: unknown): MenuItem | null {
 export async function getMenuItemsFromApi({
   category,
   limit,
+  search,
+  location,
+  sort,
+  page,
+  pageSize,
 }: MenuItemsOptions = {}): Promise<MenuItem[]> {
+  const result = await queryMenuItems({
+    category,
+    limit,
+    search,
+    location,
+    sort,
+    page,
+    pageSize,
+  })
+
+  return result.items
+}
+
+/**
+ * Same read, but also returns the pagination the list header and the
+ * "load more" controls need.
+ */
+export async function queryMenuItems({
+  category,
+  limit,
+  search,
+  location,
+  sort,
+  page,
+  pageSize,
+}: MenuItemsOptions = {}): Promise<MenuItemsResult> {
   const url = new URL(`${resolveMenuApiBaseUrl()}${MENU_API_PATH}`)
 
   if (category) url.searchParams.set("category", category)
-  if (limit && limit > 0) url.searchParams.set("limit", String(Math.min(limit, 60)))
+  if (limit && limit > 0) {
+    url.searchParams.set("limit", String(Math.min(limit, 60)))
+  }
+  if (search?.trim()) url.searchParams.set("search", search.trim())
+  if (location?.trim()) url.searchParams.set("location", location.trim())
+  if (sort) url.searchParams.set("sort", sort)
+  if (page && page > 1) url.searchParams.set("page", String(page))
+  if (pageSize && pageSize > 0) {
+    url.searchParams.set("pageSize", String(Math.min(pageSize, 60)))
+  }
 
   const response = await fetch(url, {
     cache: "no-store",
@@ -100,9 +154,7 @@ export async function getMenuItemsFromApi({
   })
 
   if (!response.ok) {
-    throw new Error(
-      `Menu API request failed with status ${response.status}.`
-    )
+    throw new Error(`Menu API request failed with status ${response.status}.`)
   }
 
   const payload = (await response.json()) as MenuApiPayload
@@ -111,7 +163,14 @@ export async function getMenuItemsFromApi({
     throw new Error("Menu API returned an unexpected payload.")
   }
 
-  return payload.items
+  const items = payload.items
     .map(normalizeMenuItem)
     .filter((item): item is MenuItem => item !== null)
+
+  return {
+    items,
+    total: typeof payload.total === "number" ? payload.total : items.length,
+    page: typeof payload.page === "number" ? payload.page : 1,
+    pageCount: typeof payload.pageCount === "number" ? payload.pageCount : 1,
+  }
 }

@@ -2,15 +2,18 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { SlidersHorizontal } from "lucide-react"
 
+import { MenuFilterBar } from "@/components/menu/menu-filter-bar"
 import { MenuGrid } from "@/components/menu/menu-grid"
 import { MenuEmptyState, MenuErrorState } from "@/components/menu/menu-states"
+import { Pagination } from "@/components/dashboard/shared/pagination"
 import {
   getMenuCategory,
   isMenuCategory,
+  isMenuSort,
   MENU_CATEGORIES,
   type MenuItem,
 } from "@/lib/menu"
-import { getMenuItemsFromApi } from "@/lib/menu-api"
+import { queryMenuItems } from "@/lib/menu-api"
 import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = {
@@ -19,29 +22,84 @@ export const metadata: Metadata = {
     "Explore wood-fired pizzas, sides, desserts and drinks from local PizzaHub kitchens.",
 }
 
+const PAGE_SIZE = 12
+
 type MenuPageProps = {
-  searchParams: Promise<{ category?: string | string[] }>
+  searchParams: Promise<{
+    category?: string | string[]
+    search?: string | string[]
+    location?: string | string[]
+    sort?: string | string[]
+    page?: string | string[]
+  }>
+}
+
+function firstValue(value?: string | string[]) {
+  return Array.isArray(value) ? value[0] : value
+}
+
+function hrefWith(
+  current: Record<string, string>,
+  overrides: Record<string, string>
+) {
+  const params = new URLSearchParams()
+
+  for (const [key, value] of Object.entries({ ...current, ...overrides })) {
+    if (value) params.set(key, value)
+  }
+
+  return `/menu${params.toString() ? `?${params}` : ""}`
 }
 
 export default async function MenuPage({ searchParams }: MenuPageProps) {
   const params = await searchParams
-  const rawCategory = Array.isArray(params.category)
-    ? params.category[0]
-    : params.category
+
+  const rawCategory = firstValue(params.category)
   const activeCategory = isMenuCategory(rawCategory) ? rawCategory : undefined
   const activeCategoryMeta = activeCategory
     ? getMenuCategory(activeCategory)
     : undefined
 
+  const search = firstValue(params.search)?.trim() ?? ""
+  const location = firstValue(params.location)?.trim() ?? ""
+  const rawSort = firstValue(params.sort) ?? ""
+  const sort = isMenuSort(rawSort) ? rawSort : ""
+
+  const parsedPage = Number.parseInt(firstValue(params.page) ?? "1", 10)
+  const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1
+
+  const currentFilters = {
+    category: activeCategory ?? "",
+    search,
+    location,
+    sort,
+  }
+
   let items: MenuItem[] = []
+  let total = 0
+  let pageCount = 1
   let failed = false
 
   try {
-    items = await getMenuItemsFromApi({ category: activeCategory })
+    const result = await queryMenuItems({
+      category: activeCategory,
+      search,
+      location,
+      sort,
+      page,
+      pageSize: PAGE_SIZE,
+    })
+
+    items = result.items
+    total = result.total
+    pageCount = result.pageCount
   } catch (error) {
     console.error("Failed to load the menu:", error)
     failed = true
   }
+
+  const hasFilters = Boolean(search || location || activeCategory)
+  const shownPage = Math.min(page, pageCount)
 
   return (
     <main>
@@ -77,7 +135,7 @@ export default async function MenuPage({ searchParams }: MenuPageProps) {
 
         <div className="-mx-4 mt-4 no-scrollbar flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
           <Link
-            href="/menu"
+            href={hrefWith(currentFilters, { category: "" })}
             className={cn(
               "shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
               !activeCategory
@@ -91,7 +149,7 @@ export default async function MenuPage({ searchParams }: MenuPageProps) {
           {MENU_CATEGORIES.map((category) => (
             <Link
               key={category.slug}
-              href={`/menu?category=${category.slug}`}
+              href={hrefWith(currentFilters, { category: category.slug })}
               className={cn(
                 "shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
                 activeCategory === category.slug
@@ -104,6 +162,10 @@ export default async function MenuPage({ searchParams }: MenuPageProps) {
           ))}
         </div>
 
+        <div className="mt-5">
+          <MenuFilterBar search={search} location={location} sort={sort} />
+        </div>
+
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-5">
           <div>
             <h2 className="text-lg font-semibold tracking-tight">
@@ -112,16 +174,16 @@ export default async function MenuPage({ searchParams }: MenuPageProps) {
             <p className="mt-1 text-sm text-muted-foreground">
               {failed
                 ? "The menu could not be loaded."
-                : `${items.length} ${items.length === 1 ? "item" : "items"} available`}
+                : `${total} ${total === 1 ? "item" : "items"} available`}
             </p>
           </div>
 
-          {activeCategory ? (
+          {hasFilters ? (
             <Link
               href="/menu"
               className="text-sm font-medium text-orange-600 hover:underline dark:text-orange-400"
             >
-              Clear filter
+              Clear all filters
             </Link>
           ) : null}
         </div>
@@ -132,18 +194,42 @@ export default async function MenuPage({ searchParams }: MenuPageProps) {
           ) : items.length === 0 ? (
             <MenuEmptyState
               title={
-                activeCategoryMeta
-                  ? `No ${activeCategoryMeta.label.toLowerCase()} items yet`
-                  : "The ovens are still warming up"
+                hasFilters
+                  ? "No items match those filters"
+                  : activeCategoryMeta
+                    ? `No ${activeCategoryMeta.label.toLowerCase()} items yet`
+                    : "The ovens are still warming up"
               }
               description={
-                activeCategoryMeta
-                  ? "Nothing approved in this category right now. Try another category or browse the full menu."
-                  : undefined
+                hasFilters
+                  ? "Try a different search term, location or category."
+                  : activeCategoryMeta
+                    ? "Nothing approved in this category right now. Try another category or browse the full menu."
+                    : undefined
+              }
+              action={
+                hasFilters ? (
+                  <Link
+                    href="/menu"
+                    className="text-sm font-medium text-orange-600 hover:underline dark:text-orange-400"
+                  >
+                    Clear all filters
+                  </Link>
+                ) : undefined
               }
             />
           ) : (
-            <MenuGrid items={items} />
+            <>
+              <MenuGrid items={items} />
+              <div className="mt-8">
+                <Pagination
+                  page={shownPage}
+                  pageCount={pageCount}
+                  basePath="/menu"
+                  params={currentFilters}
+                />
+              </div>
+            </>
           )}
         </div>
       </section>

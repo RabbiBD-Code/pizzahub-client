@@ -120,7 +120,9 @@ export function buildOrderTimeline(order: Order) {
     {
       key: outcome,
       label:
-        order.status === "pending" ? "Awaiting vendor" : ORDER_STATUS_META[order.status].label,
+        order.status === "pending"
+          ? "Awaiting vendor"
+          : ORDER_STATUS_META[order.status].label,
       className: ORDER_STATUS_META[order.status].className,
       at: order.status === "pending" ? null : atFor(outcome),
       state: order.status === "pending" ? "upcoming" : "current",
