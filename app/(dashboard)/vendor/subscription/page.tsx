@@ -3,6 +3,7 @@ import { Check, Crown, Sparkles } from "lucide-react"
 import { DashboardPageHeader } from "@/components/dashboard/shared/page-header"
 import { PlanBadge } from "@/components/dashboard/shared/status-badge"
 import { UpgradeToPremiumButton } from "@/components/dashboard/vendor/upgrade-button"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -13,7 +14,13 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { requireRole } from "@/lib/auth-guard"
+import { formatMinorUnits } from "@/lib/money"
 import { getVendorPlanUsage } from "@/lib/plan-limits"
+import {
+  getPlanUsage,
+  getVendorTransactions,
+  type Transaction,
+} from "@/lib/payment-queries"
 import {
   formatActiveItemLimit,
   getPlanDefinition,
@@ -21,14 +28,57 @@ import {
 } from "@/lib/subscription"
 import { cn } from "@/lib/utils"
 
+const TRANSACTION_STATUS_META: Record<
+  Transaction["status"],
+  { label: string; className: string }
+> = {
+  succeeded: {
+    label: "Succeeded",
+    className:
+      "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  },
+  pending: {
+    label: "Pending",
+    className:
+      "border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  },
+  expired: {
+    label: "Expired",
+    className: "border-border bg-muted text-muted-foreground",
+  },
+}
+
+function formatDate(value: string | null): string {
+  if (!value) return "—"
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return "—"
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })
+}
+
 export default async function VendorSubscriptionPage() {
   const user = await requireRole("vendor")
-  const planUsage = await getVendorPlanUsage(user.id)
+
+  const [planUsage, usage, history] = await Promise.all([
+    getVendorPlanUsage(user.id),
+    getPlanUsage(),
+    getVendorTransactions().catch(() => ({
+      transactions: [] as Transaction[],
+    })),
+  ])
+
   const currentPlan = getPlanDefinition(planUsage.plan)
   const limit = formatActiveItemLimit(planUsage.plan)
   const usagePercent = Number.isFinite(planUsage.activeLimit)
-    ? Math.min(100, Math.round((planUsage.activeItems / planUsage.activeLimit) * 100))
+    ? Math.min(
+        100,
+        Math.round((planUsage.activeItems / planUsage.activeLimit) * 100)
+      )
     : 0
+  const transactions = history.transactions
 
   return (
     <div className="space-y-6">
@@ -148,7 +198,12 @@ export default async function VendorSubscriptionPage() {
                     Current plan
                   </Button>
                 ) : plan.id === "premium" ? (
-                  <UpgradeToPremiumButton />
+                  <UpgradeToPremiumButton
+                    amount={usage.amount}
+                    currency={usage.currency}
+                    premiumDays={usage.premiumDays}
+                    configured={usage.configured}
+                  />
                 ) : (
                   <p className="text-xs text-muted-foreground">
                     Premium includes every Free feature.
@@ -160,9 +215,61 @@ export default async function VendorSubscriptionPage() {
         })}
       </div>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>Payment history</CardTitle>
+          <CardDescription>
+            Every Stripe payment you have made for PizzaHub Premium. These
+            records are written by Stripe webhooks and cannot be edited.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {transactions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No payments yet. Your first upgrade will show up here.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border/60">
+              {transactions.map((transaction) => (
+                <li
+                  key={transaction.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">
+                      {formatMinorUnits(
+                        transaction.amount,
+                        transaction.currency
+                      )}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {formatDate(transaction.createdAt)} ·{" "}
+                      <span className="font-mono">
+                        {transaction.stripeSessionId.slice(0, 24)}…
+                      </span>
+                    </p>
+                  </div>
+
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "font-medium",
+                      TRANSACTION_STATUS_META[transaction.status].className
+                    )}
+                  >
+                    {TRANSACTION_STATUS_META[transaction.status].label}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
       <p className="text-xs text-muted-foreground">
-        Payment integration is intentionally not connected yet. No payment is
-        simulated and no plan is upgraded automatically.
+        Payments are processed by Stripe. Your plan is upgraded only after
+        Stripe signs a payment confirmation to our server — returning from the
+        payment page alone never changes your plan.
       </p>
     </div>
   )
