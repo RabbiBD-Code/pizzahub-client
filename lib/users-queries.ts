@@ -34,6 +34,8 @@ type ProfilePayload = {
     role?: string
     isBlocked?: boolean
     businessName?: string
+    phone?: string
+    address?: string
     subscriptionPlan?: string
     subscriptionExpiresAt?: string | null
     emailVerified?: boolean
@@ -55,9 +57,7 @@ function toDashboardUser(user: ProfilePayload["user"]): DashboardUser {
   }
 }
 
-export async function getAdminUserById(
-  id: string
-): Promise<AdminUser | null> {
+export async function getAdminUserById(id: string): Promise<AdminUser | null> {
   const payload = await apiFetchOrNull<AdminUserPayload>(
     `/api/admin/users/${encodeURIComponent(id)}`
   )
@@ -116,9 +116,7 @@ export async function listUsers({
     page: number
     pageSize: number
     pageCount: number
-  }>(
-    `/api/admin/users${buildQuery({ q: query, role, page, pageSize })}`
-  )
+  }>(`/api/admin/users${buildQuery({ q: query, role, page, pageSize })}`)
 
   return {
     users: payload.users ?? [],
@@ -152,6 +150,47 @@ export async function setUserBlocked(
   )
 
   return Boolean(payload.ok)
+}
+
+/** Everything `GET /api/profile` returns about the signed-in user. */
+export type ProfileDetails = {
+  id: string
+  name: string
+  email: string
+  image: string
+  role: UserRole
+  isBlocked: boolean
+  businessName: string
+  phone: string
+  address: string
+  plan: SubscriptionPlan
+  emailVerified: boolean
+  createdAt: string | null
+}
+
+/** Full profile for the settings page (role and plan come from the server). */
+export async function getProfile(): Promise<ProfileDetails | null> {
+  try {
+    const payload = await apiFetch<ProfilePayload>("/api/profile")
+    const user = payload.user
+
+    return {
+      id: user.id,
+      name: user.name ?? "",
+      email: user.email ?? "",
+      image: user.image ?? "",
+      role: normalizeUserRole(user.role),
+      isBlocked: user.isBlocked === true,
+      businessName: user.businessName ?? "",
+      phone: user.phone ?? "",
+      address: user.address ?? "",
+      plan: normalizeSubscriptionPlan(user.subscriptionPlan),
+      emailVerified: user.emailVerified === true,
+      createdAt: user.createdAt ?? null,
+    }
+  } catch {
+    return null
+  }
 }
 
 export type ProfileUpdate = {
