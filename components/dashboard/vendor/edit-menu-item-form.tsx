@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { initialActionState } from "@/lib/action-state"
+import { compressInPlace } from "@/lib/image"
 import { MENU_CATEGORIES, type MenuItem } from "@/lib/menu"
 import { cn } from "@/lib/utils"
 
@@ -42,6 +43,11 @@ export function EditMenuItemForm({ item }: { item: MenuItem }) {
   // Tracked here so the value is always present in the FormData, whether the
   // switch is on or off.
   const [isActive, setIsActive] = useState(item.isActive !== false)
+
+  // Shrink the photo in place so the upload does not exceed the API deadline.
+  function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    void compressInPlace(event.target)
+  }
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -154,6 +160,7 @@ export function EditMenuItemForm({ item }: { item: MenuItem }) {
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
                   className="h-auto py-2 file:mr-3"
+                  onChange={handleImageChange}
                 />
                 <p className="text-xs text-muted-foreground">
                   Leave empty to keep the current image. New files are uploaded

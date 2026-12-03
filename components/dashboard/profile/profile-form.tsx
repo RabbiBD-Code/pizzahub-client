@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { initialActionState } from "@/lib/action-state"
+import { compressInPlace } from "@/lib/image"
 import type { ProfileDetails } from "@/lib/users-queries"
 
 function FieldError({ message }: { message?: string }) {
@@ -37,15 +38,21 @@ export function ProfileForm({ profile }: { profile: ProfileDetails }) {
   const [preview, setPreview] = useState<string | null>(null)
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
+    const input = event.target
+    const file = input.files?.[0]
+
     if (!file) {
       setPreview(null)
       return
     }
 
-    const reader = new FileReader()
-    reader.onload = () => setPreview(String(reader.result))
-    reader.readAsDataURL(file)
+    // Shrink first, then preview the exact bytes the form will submit.
+    void compressInPlace(input).then((chosen) => {
+      const ready = chosen ?? input.files?.[0] ?? file
+      const reader = new FileReader()
+      reader.onload = () => setPreview(String(reader.result))
+      reader.readAsDataURL(ready)
+    })
   }
 
   const isVendor = profile.role === "vendor"

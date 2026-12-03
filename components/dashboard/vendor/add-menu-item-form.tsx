@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { initialActionState } from "@/lib/action-state"
+import { compressInPlace } from "@/lib/image"
 import { MENU_CATEGORIES } from "@/lib/menu"
 import { formatActiveItemLimit } from "@/lib/subscription"
 import type { SubscriptionPlan } from "@/lib/types/type"
@@ -42,6 +43,11 @@ export function AddMenuItemForm({
   )
 
   const atLimit = Number.isFinite(activeLimit) && activeItems >= activeLimit
+
+  // Shrink the photo in place so the upload does not exceed the API deadline.
+  function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    void compressInPlace(event.target)
+  }
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -109,7 +115,7 @@ export function AddMenuItemForm({
                   required
                   defaultValue=""
                   className={cn(
-                    "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none transition-colors",
+                    "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm transition-colors outline-none",
                     "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
                     "dark:bg-input/30"
                   )}
@@ -182,6 +188,7 @@ export function AddMenuItemForm({
                   required
                   className="h-auto py-2 file:mr-3"
                   aria-invalid={Boolean(state.fieldErrors?.image)}
+                  onChange={handleImageChange}
                 />
                 <p className="text-xs text-muted-foreground">
                   JPG, PNG, WEBP or GIF up to 5 MB. The image is uploaded to
@@ -209,9 +216,9 @@ export function AddMenuItemForm({
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
             <p>
-              Items are saved as <strong className="text-foreground">Pending</strong>{" "}
-              with your vendor ID attached. Customers only see approved, active
-              items.
+              Items are saved as{" "}
+              <strong className="text-foreground">Pending</strong> with your
+              vendor ID attached. Customers only see approved, active items.
             </p>
             <p>
               Your {plan} plan allows{" "}

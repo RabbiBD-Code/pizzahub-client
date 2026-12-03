@@ -101,6 +101,29 @@ export function buildQuery(
 }
 
 const NETWORK_MESSAGE = "The server could not be reached. Please try again."
+const TIMEOUT_MESSAGE = "The server took too long to respond. Please try again."
+
+/**
+ * Uploads (menu images, avatars) have to travel to the API and then to the
+ * image host, so they get a much larger budget than a plain read.
+ */
+const DEFAULT_TIMEOUT_MS = 30_000
+const UPLOAD_TIMEOUT_MS = 180_000
+
+/** Picks the right budget for a request: anything with a body is an upload. */
+function timeoutFor(options: ApiFetchOptions, method: ApiMethod): number {
+  if (options.timeoutMs !== undefined) return options.timeoutMs
+  if (method === "GET" || method === "DELETE") return DEFAULT_TIMEOUT_MS
+  return UPLOAD_TIMEOUT_MS
+}
+
+/** True when the failure was our own deadline, not the network going down. */
+function isTimeout(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === "TimeoutError" || error.name === "AbortError")
+  )
+}
 
 /**
  * Calls the Express API and returns the parsed JSON body.
@@ -110,12 +133,9 @@ export async function apiFetch<T = unknown>(
   path: string,
   options: ApiFetchOptions = {}
 ): Promise<T> {
-  const {
-    method = "GET",
-    body,
-    auth: needsAuth = true,
-    timeoutMs = 20_000,
-  } = options
+  const { method = "GET", body, auth: needsAuth = true } = options
+
+  const timeoutMs = timeoutFor(options, method)
 
   const base = getApiBaseUrl()
   const url = `${base}${path.startsWith("/") ? path : `/${path}`}`
@@ -131,10 +151,7 @@ export async function apiFetch<T = unknown>(
       options.token === undefined ? await getApiToken() : options.token
 
     if (!token) {
-      throw new ApiError(
-        "Your session has expired. Please sign in again.",
-        401
-      )
+      throw new ApiError("Your session has expired. Please sign in again.", 401)
     }
 
     requestHeaders.set("authorization", `Bearer ${token}`)
@@ -150,17 +167,15 @@ export async function apiFetch<T = unknown>(
       cache: "no-store",
       signal: AbortSignal.timeout(timeoutMs),
     })
-  } catch {
-    throw new ApiError(NETWORK_MESSAGE, 0)
+  } catch (error) {
+    throw new ApiError(isTimeout(error) ? TIMEOUT_MESSAGE : NETWORK_MESSAGE, 0)
   }
 
-  const payload = (await response.json().catch(() => null)) as
-    | {
-        error?: string
-        message?: string
-        errors?: Record<string, string>
-      }
-    | null
+  const payload = (await response.json().catch(() => null)) as {
+    error?: string
+    message?: string
+    errors?: Record<string, string>
+  } | null
 
   if (!response.ok) {
     const message =
@@ -186,7 +201,10 @@ export async function apiFetchOrNull<T = unknown>(
   try {
     return await apiFetch<T>(path, options)
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 403)) {
+    if (
+      error instanceof ApiError &&
+      (error.status === 404 || error.status === 403)
+    ) {
       return null
     }
     throw error
@@ -197,16 +215,28 @@ export async function apiFetchOrNull<T = unknown>(
 /* Error helpers for server actions                                            */
 /* -------------------------------------------------------------------------- */
 
-function describeError(error: unknown): { message: string; status: number; errors: Record<string, string> } {
+function describeError(error: unknown): {
+  message: string
+  status: number
+  errors: Record<string, string>
+} {
   if (error instanceof ApiError) {
-    return { message: error.message, status: error.status, errors: error.errors }
+    return {
+      message: error.message,
+      status: error.status,
+      errors: error.errors,
+    }
   }
 
   if (error instanceof Error && error.message) {
     return { message: error.message, status: 0, errors: {} }
   }
 
-  return { message: "Something went wrong. Please try again.", status: 0, errors: {} }
+  return {
+    message: "Something went wrong. Please try again.",
+    status: 0,
+    errors: {},
+  }
 }
 
 /** Converts any thrown error into the `{ ok, message }` shape actions return. */
