@@ -5,7 +5,6 @@ import { SlidersHorizontal } from "lucide-react"
 import { MenuFilterBar } from "@/components/menu/menu-filter-bar"
 import { MenuGrid } from "@/components/menu/menu-grid"
 import { MenuEmptyState, MenuErrorState } from "@/components/menu/menu-states"
-import { Pagination } from "@/components/dashboard/shared/pagination"
 import {
   getMenuCategory,
   isMenuCategory,
@@ -22,15 +21,12 @@ export const metadata: Metadata = {
     "Explore wood-fired pizzas, sides, desserts and drinks from local PizzaHub kitchens.",
 }
 
-const PAGE_SIZE = 12
-
 type MenuPageProps = {
   searchParams: Promise<{
     category?: string | string[]
     search?: string | string[]
     location?: string | string[]
     sort?: string | string[]
-    page?: string | string[]
   }>
 }
 
@@ -65,9 +61,6 @@ export default async function MenuPage({ searchParams }: MenuPageProps) {
   const rawSort = firstValue(params.sort) ?? ""
   const sort = isMenuSort(rawSort) ? rawSort : ""
 
-  const parsedPage = Number.parseInt(firstValue(params.page) ?? "1", 10)
-  const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1
-
   const currentFilters = {
     category: activeCategory ?? "",
     search,
@@ -77,29 +70,27 @@ export default async function MenuPage({ searchParams }: MenuPageProps) {
 
   let items: MenuItem[] = []
   let total = 0
-  let pageCount = 1
   let failed = false
 
   try {
+    // `all` asks the API for every match so the whole catalogue renders on
+    // one page — the item count above always equals the cards below.
     const result = await queryMenuItems({
       category: activeCategory,
       search,
       location,
       sort,
-      page,
-      pageSize: PAGE_SIZE,
+      all: true,
     })
 
     items = result.items
     total = result.total
-    pageCount = result.pageCount
   } catch (error) {
     console.error("Failed to load the menu:", error)
     failed = true
   }
 
   const hasFilters = Boolean(search || location || activeCategory)
-  const shownPage = Math.min(page, pageCount)
 
   return (
     <main>
@@ -219,17 +210,7 @@ export default async function MenuPage({ searchParams }: MenuPageProps) {
               }
             />
           ) : (
-            <>
-              <MenuGrid items={items} />
-              <div className="mt-8">
-                <Pagination
-                  page={shownPage}
-                  pageCount={pageCount}
-                  basePath="/menu"
-                  params={currentFilters}
-                />
-              </div>
-            </>
+            <MenuGrid items={items} />
           )}
         </div>
       </section>

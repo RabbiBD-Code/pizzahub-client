@@ -31,6 +31,8 @@ export type MenuItemsOptions = {
   sort?: string
   page?: number
   pageSize?: number
+  /** Fetch every match in one request instead of a single page. */
+  all?: boolean
 }
 
 export type MenuItemsResult = {
@@ -106,6 +108,7 @@ export async function getMenuItemsFromApi({
   sort,
   page,
   pageSize,
+  all,
 }: MenuItemsOptions = {}): Promise<MenuItem[]> {
   const result = await queryMenuItems({
     category,
@@ -115,6 +118,7 @@ export async function getMenuItemsFromApi({
     sort,
     page,
     pageSize,
+    all,
   })
 
   return result.items
@@ -132,6 +136,7 @@ export async function queryMenuItems({
   sort,
   page,
   pageSize,
+  all,
 }: MenuItemsOptions = {}): Promise<MenuItemsResult> {
   const url = new URL(`${resolveMenuApiBaseUrl()}${MENU_API_PATH}`)
 
@@ -143,7 +148,11 @@ export async function queryMenuItems({
   if (location?.trim()) url.searchParams.set("location", location.trim())
   if (sort) url.searchParams.set("sort", sort)
   if (page && page > 1) url.searchParams.set("page", String(page))
-  if (pageSize && pageSize > 0) {
+
+  if (all) {
+    // No window: the API returns every match and reports pageCount 1.
+    url.searchParams.set("pageSize", "all")
+  } else if (pageSize && pageSize > 0) {
     url.searchParams.set("pageSize", String(Math.min(pageSize, 60)))
   }
 
