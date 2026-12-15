@@ -47,7 +47,11 @@ function ThemeHotkey() {
         return
       }
 
-      if (event.key.toLowerCase() !== "d") {
+      // `key` is undefined when a keydown is dispatched programmatically
+      // rather than by real keyboard input.
+      const pressed = typeof event.key === "string" ? event.key : ""
+
+      if (pressed.toLowerCase() !== "d") {
         return
       }
 
