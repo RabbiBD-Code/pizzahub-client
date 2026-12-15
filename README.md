@@ -71,7 +71,9 @@ Three rules keep that split honest:
    from the query modules, never the fetch helpers — otherwise `mongodb` leaks
    into the browser bundle. The one deliberate escape hatch is
    `GET /api/session-token`, which returns a short-lived JWT for a client that
-   genuinely has to call the API itself.
+   genuinely has to call the API itself. The same route's `POST` starts a
+   Stripe Checkout session, but only ever *creates* it: the plan is upgraded
+   by the API server's signed webhook, never by the redirect back.
 2. **Roles are never trusted from the browser.** Server actions call
    `guardRole()` / `guardDashboardUser()` for a friendly error, and the API
    re-reads the user row regardless, so the guard is UX and the API is truth.
@@ -126,9 +128,12 @@ holds secrets — never print or commit it.
 | `JWT_EXPIRES_IN` | server | Optional token lifetime, defaults to `7d` |
 | `GOOGLE_CLIENT_ID` | server | Google OAuth client id (optional) |
 | `GOOGLE_CLIENT_SECRET` | server | Google OAuth client secret (optional) |
+| `STRIPE_SECRET_KEY` | server (route handlers) | Stripe secret key used by `POST /api/session-token`; **same value** as the API's |
 
-The API's own keys (`STRIPE_*`, `IMGBB_API_KEY`, `CORS_ORIGIN`, …) belong in
-`pizzahub-server/.env` — never here.
+`IMGBB_API_KEY`, `CORS_ORIGIN` and the rest of the API's own keys belong in
+`pizzahub-server/.env` — never here. `STRIPE_SECRET_KEY` is the one exception:
+the checkout route handler reads it from this file too, so both `.env` files
+must carry the same value.
 
 ---
 
@@ -206,7 +211,7 @@ There is no test runner; `npm run typecheck && npm run lint` is the check, plus
 | Route | Description |
 | --- | --- |
 | `/api/auth/[...all]` | Better Auth handler; `/update-user` rejects protected fields |
-| `/api/session-token` | Short-lived JWT for a client that must call the API itself |
+| `/api/session-token` | `GET` short-lived JWT for a client that must call the API itself; `POST` starts a Stripe Checkout session for Premium |
 
 ---
 
@@ -237,7 +242,8 @@ lib/
 ├── menu.ts | orders.ts   # client-safe types, labels and formatters
 ├── money.ts              # client-safe Stripe money formatting
 ├── next-path.ts          # safe ?next= validation
-└── roles.ts              # role labels and dashboard URLs
+├── roles.ts              # role labels and dashboard URLs
+└── stripe.ts             # server-only Stripe client for the checkout route
 ```
 
 ---
